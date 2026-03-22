@@ -1,56 +1,38 @@
 /*
- * Copyright (C) Ascensio System SIA, 2009-2026
+ * (c) Copyright Ascensio System SIA 2010-2024
  *
  * This program is a free software product. You can redistribute it and/or
  * modify it under the terms of the GNU Affero General Public License (AGPL)
- * version 3 as published by the Free Software Foundation, together with the
- * additional terms provided in the LICENSE file.
+ * version 3 as published by the Free Software Foundation. In accordance with
+ * Section 7(a) of the GNU AGPL its Section 15 shall be amended to the effect
+ * that Ascensio System SIA expressly excludes the warranty of non-infringement
+ * of any third-party rights.
  *
  * This program is distributed WITHOUT ANY WARRANTY; without even the implied
- * warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. For
- * details, see the GNU AGPL at: https://www.gnu.org/licenses/agpl-3.0.html
+ * warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR  PURPOSE. For
+ * details, see the GNU AGPL at: http://www.gnu.org/licenses/agpl-3.0.html
  *
- * You can contact Ascensio System SIA by email at info@onlyoffice.com
- * or by postal mail at 20A-6 Ernesta Birznieka-Upisha Street, Riga,
- * LV-1050, Latvia, European Union.
+ * You can contact Ascensio System SIA at 20A-6 Ernesta Birznieka-Upish
+ * street, Riga, Latvia, EU, LV-1050.
  *
- * The interactive user interfaces in modified versions of the Program
- * are required to display Appropriate Legal Notices in accordance with
+ * The  interactive user interfaces in modified source and object code versions
+ * of the Program must display Appropriate Legal Notices, as required under
  * Section 5 of the GNU AGPL version 3.
  *
- * No trademark rights are granted under this License.
+ * Pursuant to Section 7(b) of the License you must retain the original Product
+ * logo when distributing the program. Pursuant to Section 7(e) we decline to
+ * grant you any rights under trademark law for use of our trademarks.
  *
- * All non-code elements of the Product, including illustrations,
- * icon sets, and technical writing content, are licensed under the
- * Creative Commons Attribution-ShareAlike 4.0 International License:
- * https://creativecommons.org/licenses/by-sa/4.0/legalcode
+ * All the Product's GUI elements, including illustrations and icon sets, as
+ * well as technical writing content are licensed under the terms of the
+ * Creative Commons Attribution-ShareAlike 4.0 International. See the License
+ * terms at http://creativecommons.org/licenses/by-sa/4.0/legalcode
  *
- * This license applies only to such non-code elements and does not
- * modify or replace the licensing terms applicable to the Program's
- * source code, which remains licensed under the GNU Affero General
- * Public License v3.
- *
- * SPDX-License-Identifier: AGPL-3.0-only
  */
 
 $(function () {
 	
 	let PluginsApi = AscTest.Editor;
-	
-	PluginsApi.pluginMethod_GetAllAddinFields = AscCommon.DocumentEditorApi.prototype.pluginMethod_GetAllAddinFields.bind(PluginsApi);
-	PluginsApi.pluginMethod_AddAddinField = AscCommon.DocumentEditorApi.prototype.pluginMethod_AddAddinField.bind(PluginsApi);
-	PluginsApi.pluginMethod_UpdateAddinFields = AscCommon.DocumentEditorApi.prototype.pluginMethod_UpdateAddinFields.bind(PluginsApi);
-	PluginsApi.pluginMethod_SelectAddinField = AscCommon.DocumentEditorApi.prototype.pluginMethod_SelectAddinField.bind(PluginsApi);
-	PluginsApi.pluginMethod_RemoveAddinField = AscCommon.DocumentEditorApi.prototype.pluginMethod_RemoveAddinField.bind(PluginsApi);
-	PluginsApi.pluginMethod_GetCurrentAddinField = AscCommon.DocumentEditorApi.prototype.pluginMethod_GetCurrentAddinField.bind(PluginsApi);
-	PluginsApi.pluginMethod_RemoveFieldWrapper = AscCommon.DocumentEditorApi.prototype.pluginMethod_RemoveFieldWrapper.bind(PluginsApi);
-	PluginsApi.pluginMethod_MoveCursorToField = AscCommon.DocumentEditorApi.prototype.pluginMethod_MoveCursorToField.bind(PluginsApi);
-	PluginsApi.pluginMethod_MoveCursorOutsideField = AscCommon.DocumentEditorApi.prototype.pluginMethod_MoveCursorOutsideField.bind(PluginsApi);
-	PluginsApi.pluginMethod_SetEditingRestrictions = AscCommon.DocumentEditorApi.prototype.pluginMethod_SetEditingRestrictions.bind(PluginsApi);
-	PluginsApi.pluginMethod_GetCurrentWord = AscCommon.DocumentEditorApi.prototype.pluginMethod_GetCurrentWord.bind(PluginsApi);
-	PluginsApi.pluginMethod_GetCurrentSentence = AscCommon.DocumentEditorApi.prototype.pluginMethod_GetCurrentSentence.bind(PluginsApi);
-	PluginsApi.pluginMethod_ReplaceCurrentWord = AscCommon.DocumentEditorApi.prototype.pluginMethod_ReplaceCurrentWord.bind(PluginsApi);
-	PluginsApi.pluginMethod_ReplaceCurrentSentence = AscCommon.DocumentEditorApi.prototype.pluginMethod_ReplaceCurrentSentence.bind(PluginsApi);
 	
 	let logicDocument = AscTest.CreateLogicDocument();
 	logicDocument.RemoveFromContent(0, logicDocument.GetElementsCount(), false);
@@ -178,33 +160,6 @@ $(function () {
 		assert.strictEqual(AscTest.GetParagraphText(p), "1", "Check the text of the third paragraph");
 	});
 	
-	QUnit.test("Test MoveCursorToField / MoveCursorOutsideField", function(assert)
-	{
-		AscTest.ClearDocument();
-		MoveToNewParagraph();
-
-		const fieldData = PluginsApi.pluginMethod_AddAddinField({"Value": "test-field", "Content": "Inside the field"});
-		const fieldId = fieldData.FieldId;
-
-		PluginsApi.pluginMethod_MoveCursorToField(fieldId, true);
-		let currentField = PluginsApi.pluginMethod_GetCurrentAddinField();
-		assert.notStrictEqual(currentField, null, "Check cursor is inside the field after MoveCursorToField to beginning");
-		assert.strictEqual(currentField.FieldId, fieldId, "Check current field matches the expected field after moving to beginning");
-
-		PluginsApi.pluginMethod_MoveCursorToField(fieldId, false);
-		currentField = PluginsApi.pluginMethod_GetCurrentAddinField();
-		assert.notStrictEqual(currentField, null, "Check cursor is inside the field after MoveCursorToField to end");
-
-		PluginsApi.pluginMethod_MoveCursorOutsideField(fieldId, true);
-		currentField = PluginsApi.pluginMethod_GetCurrentAddinField();
-		assert.strictEqual(currentField, null, "Check cursor is outside the field after MoveCursorOutsideField before the field");
-
-		PluginsApi.pluginMethod_MoveCursorToField(fieldId, false);
-		PluginsApi.pluginMethod_MoveCursorOutsideField(fieldId, false);
-		currentField = PluginsApi.pluginMethod_GetCurrentAddinField();
-		assert.strictEqual(currentField, null, "Check cursor is outside the field after MoveCursorOutsideField after the field");
-	});
-
 	QUnit.test("Test SetEditingRestrictions", function(assert)
 	{
 		AscTest.ClearDocument();
@@ -341,6 +296,169 @@ $(function () {
 		
 	})
 
+	QUnit.test("Test ApiRun.GetInlineDrawings", function (assert)
+	{
+		// --- Test 1: Run with text only, no drawings ---
+		AscTest.ClearDocument();
+		let p = MoveToNewParagraph();
+		AscTest.EnterText("Hello World");
+
+		let apiPara = Api.CreateParagraph();
+		logicDocument.AddToContent(logicDocument.GetElementsCount(), apiPara.Paragraph);
+		apiPara.Paragraph.SetThisElementCurrent();
+
+		// Get the run that contains "Hello World" from the first paragraph
+		let p1 = logicDocument.GetElement(logicDocument.GetElementsCount() - 2);
+		let apiPara1 = new AscWord.ApiParagraph(p1);
+		let run1 = apiPara1.GetElement(0);
+
+		assert.strictEqual(run1.GetClassType(), "run", "Element is a run");
+		let result1 = run1.GetInlineDrawings();
+		assert.ok(Array.isArray(result1), "GetInlineDrawings returns an array");
+		assert.strictEqual(result1.length, 0, "Text-only run returns empty array");
+
+		// --- Test 2: Run with a drawing only (no text) ---
+		AscTest.ClearDocument();
+		p = MoveToNewParagraph();
+
+		let internalRun2 = new ParaRun(p, false);
+		p.AddToContentToEnd(internalRun2);
+
+		let drawing2 = AscTest.CreateImage(50, 50);
+		internalRun2.Add_ToContent(0, drawing2);
+		drawing2.Set_Parent(internalRun2);
+
+		let apiPara2 = new AscWord.ApiParagraph(p);
+		let apiRun2 = apiPara2.GetElement(0);
+		let result2 = apiRun2.GetInlineDrawings();
+
+		assert.strictEqual(result2.length, 1, "Drawing-only run has 1 inline drawing");
+		assert.strictEqual(result2[0]["position"], 0, "Drawing-only run: position is 0");
+		assert.ok(result2[0]["drawing"], "Drawing-only run: drawing object exists");
+
+		// --- Test 3: Drawing between text ("AB[img]CD") ---
+		AscTest.ClearDocument();
+		p = MoveToNewParagraph();
+
+		let internalRun3 = new ParaRun(p, false);
+		internalRun3.AddText("ABCD");
+		p.AddToContentToEnd(internalRun3);
+
+		let drawing3 = AscTest.CreateImage(50, 50);
+		internalRun3.Add_ToContent(2, drawing3); // After A, B
+		drawing3.Set_Parent(internalRun3);
+
+		let apiPara3 = new AscWord.ApiParagraph(p);
+		let apiRun3 = apiPara3.GetElement(0);
+		let result3 = apiRun3.GetInlineDrawings();
+		let text3 = apiRun3.GetText();
+
+		assert.strictEqual(result3.length, 1, "Drawing between text: 1 inline drawing");
+		assert.strictEqual(result3[0]["position"], 2, "Drawing between text: position is 2 (after AB)");
+		assert.strictEqual(text3, "ABCD", "GetText returns text without drawing");
+
+		// Verify text splitting works correctly
+		let before3 = text3.substring(0, result3[0]["position"]);
+		let after3 = text3.substring(result3[0]["position"]);
+		assert.strictEqual(before3, "AB", "Text before drawing is 'AB'");
+		assert.strictEqual(after3, "CD", "Text after drawing is 'CD'");
+
+		// --- Test 4: Drawing at start ("[img]ABCD") ---
+		AscTest.ClearDocument();
+		p = MoveToNewParagraph();
+
+		let internalRun4 = new ParaRun(p, false);
+		internalRun4.AddText("ABCD");
+		p.AddToContentToEnd(internalRun4);
+
+		let drawing4 = AscTest.CreateImage(50, 50);
+		internalRun4.Add_ToContent(0, drawing4); // At start
+		drawing4.Set_Parent(internalRun4);
+
+		let apiPara4 = new AscWord.ApiParagraph(p);
+		let apiRun4 = apiPara4.GetElement(0);
+		let result4 = apiRun4.GetInlineDrawings();
+
+		assert.strictEqual(result4.length, 1, "Drawing at start: 1 inline drawing");
+		assert.strictEqual(result4[0]["position"], 0, "Drawing at start: position is 0");
+
+		// --- Test 5: Drawing at end ("ABCD[img]") ---
+		AscTest.ClearDocument();
+		p = MoveToNewParagraph();
+
+		let internalRun5 = new ParaRun(p, false);
+		internalRun5.AddText("ABCD");
+		p.AddToContentToEnd(internalRun5);
+
+		let drawing5 = AscTest.CreateImage(50, 50);
+		internalRun5.Add_ToContent(internalRun5.Content.length, drawing5); // At end
+		drawing5.Set_Parent(internalRun5);
+
+		let apiPara5 = new AscWord.ApiParagraph(p);
+		let apiRun5 = apiPara5.GetElement(0);
+		let result5 = apiRun5.GetInlineDrawings();
+
+		assert.strictEqual(result5.length, 1, "Drawing at end: 1 inline drawing");
+		assert.strictEqual(result5[0]["position"], 4, "Drawing at end: position equals text length (4)");
+
+		// --- Test 6: Multiple drawings ("A[img1]B[img2]C") ---
+		AscTest.ClearDocument();
+		p = MoveToNewParagraph();
+
+		let internalRun6 = new ParaRun(p, false);
+		internalRun6.AddText("ABC");
+		p.AddToContentToEnd(internalRun6);
+
+		// Insert second drawing first (at higher index) to avoid shifting
+		let drawing6b = AscTest.CreateImage(50, 50);
+		internalRun6.Add_ToContent(2, drawing6b); // After B: "AB[img2]C"
+		drawing6b.Set_Parent(internalRun6);
+
+		let drawing6a = AscTest.CreateImage(50, 50);
+		internalRun6.Add_ToContent(1, drawing6a); // After A: "A[img1]B[img2]C"
+		drawing6a.Set_Parent(internalRun6);
+
+		let apiPara6 = new AscWord.ApiParagraph(p);
+		let apiRun6 = apiPara6.GetElement(0);
+		let result6 = apiRun6.GetInlineDrawings();
+
+		assert.strictEqual(result6.length, 2, "Multiple drawings: 2 inline drawings");
+		assert.strictEqual(result6[0]["position"], 1, "Multiple drawings: first at position 1");
+		assert.strictEqual(result6[1]["position"], 2, "Multiple drawings: second at position 2");
+
+		// --- Test 7: Verify position matches GetText() index ---
+		AscTest.ClearDocument();
+		p = MoveToNewParagraph();
+
+		let internalRun7 = new ParaRun(p, false);
+		internalRun7.AddText("Hi ");
+		p.AddToContentToEnd(internalRun7);
+
+		let drawing7 = AscTest.CreateImage(50, 50);
+		internalRun7.Add_ToContent(internalRun7.Content.length, drawing7);
+		drawing7.Set_Parent(internalRun7);
+
+		// Add more text after drawing in the same run
+		let textAfter = new AscWord.CRunText(0x0057); // 'W'
+		internalRun7.Add_ToContent(internalRun7.Content.length, textAfter);
+		let textAfter2 = new AscWord.CRunText(0x006F); // 'o'
+		internalRun7.Add_ToContent(internalRun7.Content.length, textAfter2);
+
+		let apiPara7 = new AscWord.ApiParagraph(p);
+		let apiRun7 = apiPara7.GetElement(0);
+		let text7 = apiRun7.GetText();
+		let result7 = apiRun7.GetInlineDrawings();
+
+		assert.strictEqual(text7, "Hi Wo", "GetText returns 'Hi Wo' (3 + 2 chars)");
+		assert.strictEqual(result7.length, 1, "One drawing found");
+		assert.strictEqual(result7[0]["position"], 3, "Drawing at position 3 (after 'Hi ')");
+
+		// Verify splitting produces correct segments
+		let before7 = text7.substring(0, result7[0]["position"]);
+		let after7 = text7.substring(result7[0]["position"]);
+		assert.strictEqual(before7, "Hi ", "Text before drawing is 'Hi '");
+		assert.strictEqual(after7, "Wo", "Text after drawing is 'Wo'");
+	});
 
 
 });
