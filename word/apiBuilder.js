@@ -4625,6 +4625,46 @@
 		return new ApiDocument(private_GetLogicDocument());
 	};
 	/**
+	 * Returns the current text selection bounding box in editor client pixels.
+	 * Word editor only. Wraps the stock asc_GetSelectionBounds (word/api.js), which
+	 * already folds in zoom, scroll, ruler offset, RTL and retina. Runs in the editor
+	 * window (callCommand context), where Asc.editor is the live asc_docs_api.
+	 * @memberof Api
+	 * @typeofeditors ["CDE"]
+	 * @returns {?{left:number, top:number, width:number, height:number, corners:number[][]}} -
+	 *   Bounding box + the raw 4 corners [[x0,y0](start-top-left),[x1,y1](start-bottom-left),
+	 *   [x2,y2](end-top-right),[x3,y3](end-bottom-right)], or null when there is no text selection.
+	 */
+	Api.GetSelectionScreenRect = function()
+	{
+		var oEditor = Asc.editor;
+		if (!oEditor || typeof oEditor.asc_GetSelectionBounds !== "function")
+			return null;
+
+		var corners = oEditor.asc_GetSelectionBounds();
+		if (!corners)
+			return null;
+
+		var xs = [corners[0][0], corners[1][0], corners[2][0], corners[3][0]];
+		var ys = [corners[0][1], corners[1][1], corners[2][1], corners[3][1]];
+		var left   = Math.min.apply(null, xs);
+		var top    = Math.min.apply(null, ys);
+		var right  = Math.max.apply(null, xs);
+		var bottom = Math.max.apply(null, ys);
+
+		// asc_GetSelectionBounds returns all-zero corners when there is no selection.
+		if (left === 0 && top === 0 && right === 0 && bottom === 0)
+			return null;
+
+		return {
+			"left":    left,
+			"top":     top,
+			"width":   right - left,
+			"height":  bottom - top,
+			"corners": corners
+		};
+	};
+	/**
 	 * Returns the object by it's internal ID.
 	 * @memberof Api
 	 * @typeofeditors ["CDE"]
@@ -30445,6 +30485,7 @@
 	// Export
 	////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 	Api["GetDocument"]                      = Api.GetDocument;
+	Api["GetSelectionScreenRect"]           = Api.GetSelectionScreenRect;
 	Api["GetByInternalId"]                  = Api.GetByInternalId;
 	Api["CreateParagraph"]                  = Api.CreateParagraph;
 	Api["CreateTable"]                      = Api.CreateTable;
