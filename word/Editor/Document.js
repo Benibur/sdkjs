@@ -12388,6 +12388,21 @@ CDocument.prototype.private_UpdateSelection = function()
 
 	// Обновим состояние кнопок Copy/Cut
 	this.Document_UpdateCopyCutState();
+
+	// Push the selection geometry to plugins (onSelectionGeometryChanged).
+	//
+	// The companion call in DrawingDocument.CheckTargetDraw covers the selection
+	// MOVING on screen (scroll, zoom). It does NOT cover the selection CHANGING by
+	// mouse: dragging a selection does not necessarily redraw the caret target, so
+	// CheckTargetDraw is not reached and the event never fired -- a programmatic
+	// selection went through UpdateTarget and hid the gap during testing.
+	//
+	// Here is the canonical selection-state update, reached by mouse, keyboard and
+	// API alike, and already guarded above against interface-events-off and the
+	// collaborative selection lock. Emitting from both places is safe: the emitter
+	// drops anything whose geometry is unchanged.
+	if (this.DrawingDocument && this.DrawingDocument.NotifySelectionGeometryChanged)
+		this.DrawingDocument.NotifySelectionGeometryChanged();
 };
 CDocument.prototype.UpdateDocumentOutlinePosition = function()
 {
