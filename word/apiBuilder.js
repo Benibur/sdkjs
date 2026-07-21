@@ -4625,15 +4625,25 @@
 		return new ApiDocument(private_GetLogicDocument());
 	};
 	/**
-	 * Returns the current text selection bounding box in editor client pixels.
-	 * Word editor only. Wraps the stock asc_GetSelectionBounds (word/api.js), which
-	 * already folds in zoom, scroll, ruler offset, RTL and retina. Runs in the editor
-	 * window (callCommand context), where Asc.editor is the live asc_docs_api.
+	 * Returns the current text selection bounding box in editor WINDOW client pixels.
+	 * Word editor only. Runs in the editor window (callCommand context), where
+	 * Asc.editor is the live asc_docs_api.
+	 *
+	 * Built on the stock asc_GetSelectionBounds (word/api.js), which already folds in
+	 * zoom, scroll, ruler offset, RTL and retina -- but whose coordinates are relative
+	 * to the WORD-CONTROL CONTAINER, not to the editor window: it ends on
+	 * ConvertCoordsToCursorWR, and that variant adds only GetMainOffset (rulers/RTL),
+	 * never m_oWordControl.X/Y. Consumed as-is, the box lands too high by the whole
+	 * toolbar/ribbon height. We therefore add the container offset ourselves, exactly
+	 * as the stock "global" variant ConvertCoordsToCursor3(..., isGlobal = true) does
+	 * (word/Drawing/DrawingDocument.js). m_oWordControl.X/Y is the container's document
+	 * offset, browser-zoom corrected in checkBodyOffset (word/Drawing/HtmlPage.js).
 	 * @memberof Api
 	 * @typeofeditors ["CDE"]
 	 * @returns {?{left:number, top:number, width:number, height:number, corners:number[][]}} -
-	 *   Bounding box + the raw 4 corners [[x0,y0](start-top-left),[x1,y1](start-bottom-left),
-	 *   [x2,y2](end-top-right),[x3,y3](end-bottom-right)], or null when there is no text selection.
+	 *   Bounding box + the 4 corners [[x0,y0](start-top-left),[x1,y1](start-bottom-left),
+	 *   [x2,y2](end-top-right),[x3,y3](end-bottom-right)], all in the same editor-window
+	 *   frame, or null when there is no text selection.
 	 */
 	Api.GetSelectionScreenRect = function()
 	{
@@ -4641,24 +4651,38 @@
 		if (!oEditor || typeof oEditor.asc_GetSelectionBounds !== "function")
 			return null;
 
-		var corners = oEditor.asc_GetSelectionBounds();
-		if (!corners)
+		var rawCorners = oEditor.asc_GetSelectionBounds();
+		if (!rawCorners)
 			return null;
 
-		var xs = [corners[0][0], corners[1][0], corners[2][0], corners[3][0]];
-		var ys = [corners[0][1], corners[1][1], corners[2][1], corners[3][1]];
+		var xs = [rawCorners[0][0], rawCorners[1][0], rawCorners[2][0], rawCorners[3][0]];
+		var ys = [rawCorners[0][1], rawCorners[1][1], rawCorners[2][1], rawCorners[3][1]];
 		var left   = Math.min.apply(null, xs);
 		var top    = Math.min.apply(null, ys);
 		var right  = Math.max.apply(null, xs);
 		var bottom = Math.max.apply(null, ys);
 
 		// asc_GetSelectionBounds returns all-zero corners when there is no selection.
+		// Tested BEFORE the container offset is applied, which would move the origin.
 		if (left === 0 && top === 0 && right === 0 && bottom === 0)
 			return null;
 
+		// Word-control container -> editor window. Absent container: return null rather
+		// than a box in the wrong frame, so the caller cannot place anything blindly.
+		var oWordControl = oEditor.WordControl;
+		if (!oWordControl)
+			return null;
+
+		var dOffsetX = oWordControl.X || 0;
+		var dOffsetY = oWordControl.Y || 0;
+
+		var corners = [];
+		for (var nCorner = 0; nCorner < rawCorners.length; ++nCorner)
+			corners.push([rawCorners[nCorner][0] + dOffsetX, rawCorners[nCorner][1] + dOffsetY]);
+
 		return {
-			"left":    left,
-			"top":     top,
+			"left":    left + dOffsetX,
+			"top":     top + dOffsetY,
 			"width":   right - left,
 			"height":  bottom - top,
 			"corners": corners
