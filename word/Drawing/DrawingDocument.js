@@ -4288,12 +4288,35 @@ function CDrawingDocument()
 		for (var nCorner = 0; nCorner < rawCorners.length; ++nCorner)
 			corners.push([rawCorners[nCorner][0] + dOffsetX, rawCorners[nCorner][1] + dOffsetY]);
 
+		// Visible document area, in the SAME frame as the box above. A consumer
+		// anchoring UI to the selection needs it: once the selection is scrolled out of
+		// view, the box keeps describing where the selection *would* be, which is over
+		// the toolbar or outside the editor entirely. Without this the caller has no way
+		// to tell, and its UI floats over the application chrome.
+		//
+		// Derived from the same primitives as the offset above (m_oWordControl.X/Y plus
+		// the ruler shift), so the two are consistent by construction rather than by
+		// coincidence: measured live, that origin lands on the document viewport element
+		// (id_viewer) to within the half-pixel of OO's own rounding.
+		var oViewport = null;
+		var oEditorElement = this.m_oWordControl.m_oEditor ? this.m_oWordControl.m_oEditor.HtmlElement : null;
+		if (oEditorElement)
+		{
+			oViewport = {
+				"left":   dOffsetX,
+				"top":    dOffsetY,
+				"width":  oEditorElement.clientWidth,
+				"height": oEditorElement.clientHeight
+			};
+		}
+
 		return {
-			"left":    left + dOffsetX,
-			"top":     top + dOffsetY,
-			"width":   right - left,
-			"height":  bottom - top,
-			"corners": corners
+			"left":     left + dOffsetX,
+			"top":      top + dOffsetY,
+			"width":    right - left,
+			"height":   bottom - top,
+			"corners":  corners,
+			"viewport": oViewport
 		};
 	};
 
@@ -4324,8 +4347,13 @@ function CDrawingDocument()
 			oRect = this.GetSelectionScreenRect();
 		}
 
+		// The viewport is part of the key: a window resize can leave the selection box
+		// unchanged while moving the visible area, and a consumer that clips against a
+		// stale viewport would hide or show its UI wrongly.
+		var oVp = oRect ? oRect["viewport"] : null;
 		var sKey = oRect
 			? oRect["left"] + "," + oRect["top"] + "," + oRect["width"] + "," + oRect["height"]
+				+ (oVp ? "|" + oVp["left"] + "," + oVp["top"] + "," + oVp["width"] + "," + oVp["height"] : "")
 			: "";
 
 		if (sKey === this.selectionGeometryKey)
