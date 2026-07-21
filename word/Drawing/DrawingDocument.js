@@ -2267,6 +2267,14 @@ function CDrawingDocument()
 
 		this.MoveTargetInInputContext();
 
+		// Push the selection geometry to plugins. This runs here, and not from a
+		// selection-change signal, because CheckTargetDraw is reached on pure SCROLL
+		// and ZOOM as well (OnScroll -> m_bIsUpdateTargetNoAttack -> paint loop ->
+		// UpdateTargetNoAttack), i.e. exactly when the selection has not changed but
+		// has MOVED on screen. The method itself only recomputes when a selection is
+		// in use and only emits when the geometry actually differs.
+		this.NotifySelectionGeometryChanged();
+
 		if (this.m_oWordControl.MobileTouchManager)
 			this.m_oWordControl.MobileTouchManager.CheckGlassUpdate();
 	};
@@ -4209,6 +4217,125 @@ function CDrawingDocument()
 		var _y = (yCursor - page2.top) * dKoef2;
 
 		return {X: _x, Y: _y, Error: false};
+	};
+
+	/**
+	 * Returns the current text selection bounding box in editor WINDOW client pixels,
+	 * ready to position UI over the editor. null when there is no text selection.
+	 *
+	 * Lives here, and not next to asc_GetSelectionBounds in word/api.js, for two
+	 * reasons. The architectural one: this is the coordinate-conversion layer --
+	 * GetMainOffset and the whole ConvertCoordsToCursor* family are right below. The
+	 * hard one: word/api.js is NOT part of the sdk-all.js bundle this patch pipeline
+	 * ships; it only exists inside the stock, unpatched sdk-all-min.js. Code added
+	 * there is silently never loaded (verified: asc_canEditGeometry appears 0 times in
+	 * sdk-all.js and twice in sdk-all-min.js).
+	 *
+	 * asc_GetSelectionBounds already folds in zoom, scroll, RTL and retina, but its
+	 * coordinates are relative to the WORD-CONTROL CONTAINER, not the editor window.
+	 * Two offsets have to be added back:
+	 *
+	 *   1. m_oWordControl.X/Y -- the container's document offset (browser-zoom
+	 *      corrected in checkBodyOffset, HtmlPage.js). Without it the box lands too
+	 *      high by the whole toolbar/ribbon height.
+	 *   2. the RULER offset. asc_GetSelectionBounds converts through
+	 *      ConvertCoordsToCursorWR(x, y, page, undefined, false) and that last argument
+	 *      is id_ruler_no_use, so GetMainOffset SKIPS the 5mm/7mm ruler shift, whereas
+	 *      the global variant ConvertCoordsToCursor3(..., isGlobal = true) calls
+	 *      GetMainOffset() with NO argument and includes it. The two calls do not
+	 *      return the same thing; omitting this leaves a constant 19 x 26 px error.
+	 *
+	 * We add the DIFFERENCE between the two GetMainOffset flavours rather than a
+	 * hardcoded 5mm/7mm, so the correction is zero when the ruler is hidden and stays
+	 * right under RTL.
+	 *
+	 * Ground truth to re-derive this if it drifts: OO places its own caret element
+	 * through this same pipeline, so
+	 *   TargetHtmlElement.getBoundingClientRect() minus
+	 *   {TargetHtmlElementLeft, TargetHtmlElementTop}
+	 * IS the offset a consumer must add. Measured live, the residual is (0.1, -0.5) px
+	 * -- the >> 0 rounding in private_ConvertCoordsToCursor.
+	 */
+	this.GetSelectionScreenRect = function()
+	{
+		var oApi = this.m_oWordControl ? this.m_oWordControl.m_oApi : null;
+		if (!oApi || typeof oApi.asc_GetSelectionBounds !== "function")
+			return null;
+
+		var rawCorners = oApi.asc_GetSelectionBounds();
+		if (!rawCorners)
+			return null;
+
+		var xs = [rawCorners[0][0], rawCorners[1][0], rawCorners[2][0], rawCorners[3][0]];
+		var ys = [rawCorners[0][1], rawCorners[1][1], rawCorners[2][1], rawCorners[3][1]];
+		var left   = Math.min.apply(null, xs);
+		var top    = Math.min.apply(null, ys);
+		var right  = Math.max.apply(null, xs);
+		var bottom = Math.max.apply(null, ys);
+
+		// All-zero corners mean "no selection". Tested BEFORE the offset is applied,
+		// which would move the origin and defeat the test.
+		if (left === 0 && top === 0 && right === 0 && bottom === 0)
+			return null;
+
+		var oRulerIncluded = this.GetMainOffset();
+		var oAsApplied     = this.GetMainOffset(false);
+
+		var dOffsetX = (this.m_oWordControl.X || 0) + (oRulerIncluded.x - oAsApplied.x);
+		var dOffsetY = (this.m_oWordControl.Y || 0) + (oRulerIncluded.y - oAsApplied.y);
+
+		var corners = [];
+		for (var nCorner = 0; nCorner < rawCorners.length; ++nCorner)
+			corners.push([rawCorners[nCorner][0] + dOffsetX, rawCorners[nCorner][1] + dOffsetY]);
+
+		return {
+			"left":    left + dOffsetX,
+			"top":     top + dOffsetY,
+			"width":   right - left,
+			"height":  bottom - top,
+			"corners": corners
+		};
+	};
+
+	/**
+	 * Fires the onSelectionGeometryChanged plugin event when the on-screen geometry of
+	 * the selection has actually changed.
+	 *
+	 * Why push rather than let plugins poll: a plugin can only reach the builder
+	 * through callCommand, and callCommand TRUNCATES THE REDO STACK. Polling the rect
+	 * on every selection change -- let alone every scroll frame -- would destroy the
+	 * user's redo history. Pushing costs the plugin no callCommand at all.
+	 *
+	 * Two guards keep this cheap on the paint path: the bounds are only computed when
+	 * a selection is in use, and identical geometry is never re-emitted, so a redraw
+	 * that does not move the selection produces no message.
+	 */
+	this.NotifySelectionGeometryChanged = function()
+	{
+		if (!window.g_asc_plugins)
+			return;
+
+		var oRect = null;
+		var oLogicDocument = this.m_oWordControl ? this.m_oWordControl.m_oLogicDocument : null;
+		if (oLogicDocument
+			&& typeof oLogicDocument.IsSelectionUse === "function"
+			&& oLogicDocument.IsSelectionUse())
+		{
+			oRect = this.GetSelectionScreenRect();
+		}
+
+		var sKey = oRect
+			? oRect["left"] + "," + oRect["top"] + "," + oRect["width"] + "," + oRect["height"]
+			: "";
+
+		if (sKey === this.selectionGeometryKey)
+			return;
+
+		this.selectionGeometryKey = sKey;
+		window.g_asc_plugins.onPluginEvent("onSelectionGeometryChanged", {
+			"rect": oRect,
+			"hasText": !!oRect
+		});
 	};
 
 	this.GetMainOffset = function(isUseRuler)

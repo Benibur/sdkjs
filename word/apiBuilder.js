@@ -4626,33 +4626,17 @@
 	};
 	/**
 	 * Returns the current text selection bounding box in editor WINDOW client pixels.
-	 * Word editor only. Runs in the editor window (callCommand context), where
-	 * Asc.editor is the live asc_docs_api.
+	 * Word editor only.
 	 *
-	 * Built on the stock asc_GetSelectionBounds (word/api.js), which already folds in
-	 * zoom, scroll, RTL and retina -- but whose coordinates are relative to the
-	 * WORD-CONTROL CONTAINER, not to the editor window. Consumed as-is, the box lands
-	 * too high by the whole toolbar/ribbon height. Two distinct offsets are missing,
-	 * both restored below (measured live 2026-07-21: adding only the first left a
-	 * constant 19 x 26 px error; adding both leaves 0.1 x -0.5 px, i.e. OO's own
-	 * >> 0 rounding):
+	 * Thin wrapper: the actual conversion lives in
+	 * DrawingDocument.GetSelectionScreenRect (word/Drawing/DrawingDocument.js), so this
+	 * builder entry point and the onSelectionGeometryChanged plugin event share one
+	 * implementation and cannot drift apart. See that method for why the raw
+	 * asc_GetSelectionBounds output is not usable as-is (container offset + ruler
+	 * offset), and for why it cannot live in word/api.js.
 	 *
-	 *   1. m_oWordControl.X/Y -- the container's document offset (browser-zoom
-	 *      corrected in checkBodyOffset, word/Drawing/HtmlPage.js).
-	 *   2. the RULER offset. Easy to miss: asc_GetSelectionBounds converts through
-	 *      ConvertCoordsToCursorWR(x, y, page, undefined, false), and that last
-	 *      argument is id_ruler_no_use -- so GetMainOffset SKIPS the 5mm/7mm ruler
-	 *      shift. The stock "global" variant we otherwise mirror,
-	 *      ConvertCoordsToCursor3(..., isGlobal = true), calls GetMainOffset() with
-	 *      NO argument and therefore includes it. The two GetMainOffset calls do not
-	 *      return the same thing.
-	 *
-	 * We add back the DIFFERENCE between the two GetMainOffset flavours rather than a
-	 * hardcoded 5mm/7mm, so this stays correct when the ruler is hidden (both flavours
-	 * then agree and the correction is zero) and under RTL.
-	 * Ground truth used to derive this: OO positions its own caret element from the
-	 * same pipeline, so TargetHtmlElement.getBoundingClientRect() minus
-	 * TargetHtmlElementLeft/Top is exactly the offset any consumer must add.
+	 * Runs in the editor window (callCommand context), where Asc.editor is the live
+	 * asc_docs_api.
 	 * @memberof Api
 	 * @typeofeditors ["CDE"]
 	 * @returns {?{left:number, top:number, width:number, height:number, corners:number[][]}} -
@@ -4663,55 +4647,12 @@
 	Api.GetSelectionScreenRect = function()
 	{
 		var oEditor = Asc.editor;
-		if (!oEditor || typeof oEditor.asc_GetSelectionBounds !== "function")
+		var oWordControl = oEditor ? oEditor.WordControl : null;
+		var oDrawingDocument = oWordControl ? oWordControl.m_oDrawingDocument : null;
+		if (!oDrawingDocument || typeof oDrawingDocument.GetSelectionScreenRect !== "function")
 			return null;
 
-		var rawCorners = oEditor.asc_GetSelectionBounds();
-		if (!rawCorners)
-			return null;
-
-		var xs = [rawCorners[0][0], rawCorners[1][0], rawCorners[2][0], rawCorners[3][0]];
-		var ys = [rawCorners[0][1], rawCorners[1][1], rawCorners[2][1], rawCorners[3][1]];
-		var left   = Math.min.apply(null, xs);
-		var top    = Math.min.apply(null, ys);
-		var right  = Math.max.apply(null, xs);
-		var bottom = Math.max.apply(null, ys);
-
-		// asc_GetSelectionBounds returns all-zero corners when there is no selection.
-		// Tested BEFORE the container offset is applied, which would move the origin.
-		if (left === 0 && top === 0 && right === 0 && bottom === 0)
-			return null;
-
-		// Word-control container -> editor window. Anything missing here means we
-		// cannot build the offset, so return null rather than a box in the wrong
-		// frame: a caller must not be able to place anything blindly.
-		var oWordControl = oEditor.WordControl;
-		if (!oWordControl)
-			return null;
-
-		var oDrawingDocument = oWordControl.m_oDrawingDocument;
-		if (!oDrawingDocument || typeof oDrawingDocument.GetMainOffset !== "function")
-			return null;
-
-		// GetMainOffset() includes the ruler shift; GetMainOffset(false) is the flavour
-		// asc_GetSelectionBounds already applied. The difference is what is missing.
-		var oRulerIncluded = oDrawingDocument.GetMainOffset();
-		var oAsApplied     = oDrawingDocument.GetMainOffset(false);
-
-		var dOffsetX = (oWordControl.X || 0) + (oRulerIncluded.x - oAsApplied.x);
-		var dOffsetY = (oWordControl.Y || 0) + (oRulerIncluded.y - oAsApplied.y);
-
-		var corners = [];
-		for (var nCorner = 0; nCorner < rawCorners.length; ++nCorner)
-			corners.push([rawCorners[nCorner][0] + dOffsetX, rawCorners[nCorner][1] + dOffsetY]);
-
-		return {
-			"left":    left + dOffsetX,
-			"top":     top + dOffsetY,
-			"width":   right - left,
-			"height":  bottom - top,
-			"corners": corners
-		};
+		return oDrawingDocument.GetSelectionScreenRect();
 	};
 	/**
 	 * Returns the object by it's internal ID.
